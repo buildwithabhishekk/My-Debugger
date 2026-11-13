@@ -1,0 +1,96 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ShipmentStatus {
+  CREATED
+  IN_TRANSIT
+  OUT_FOR_DELIVERY
+  DELIVERED
+  EXCEPTION
+}
+
+enum ServiceLevel {
+  STANDARD
+  EXPRESS
+  OVERNIGHT
+}
+
+enum ScanType {
+  PICKED_UP
+  ARRIVED_HUB
+  DEPARTED_HUB
+  OUT_FOR_DELIVERY
+  DELIVERED
+  DELIVERY_FAILED
+}
+
+enum NotificationKind {
+  DELIVERED
+  DELIVERY_FAILED
+}
+
+enum NotificationStatus {
+  PENDING
+  SENDING
+  SENT
+  FAILED
+}
+
+model Shipment {
+  id                String         @id @default(uuid()) @db.Uuid
+  trackingCode      String         @unique
+  customerRef       String
+  recipientEmail    String
+  originHub         String
+  destinationHub    String
+  serviceLevel      ServiceLevel   @default(STANDARD)
+  signatureRequired Boolean        @default(false)
+  weightGrams       Int
+  status            ShipmentStatus @default(CREATED)
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  scans         ScanEvent[]
+  notifications NotificationJob[]
+
+  @@index([createdAt, id])
+  @@index([status])
+}
+
+model ScanEvent {
+  id         String   @id @default(uuid()) @db.Uuid
+  shipmentId String   @db.Uuid
+  type       ScanType
+  hubCode    String
+  scannedAt  DateTime
+  note       String?
+  createdAt  DateTime @default(now())
+
+  shipment Shipment @relation(fields: [shipmentId], references: [id])
+
+  @@index([shipmentId, scannedAt])
+}
+
+model NotificationJob {
+  id             String             @id @default(uuid()) @db.Uuid
+  shipmentId     String             @db.Uuid
+  kind           NotificationKind
+  recipientEmail String
+  status         NotificationStatus @default(PENDING)
+  attempts       Int                @default(0)
+  lastError      String?
+  processedAt    DateTime?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  shipment Shipment @relation(fields: [shipmentId], references: [id])
+
+  @@index([status, createdAt])
+}
