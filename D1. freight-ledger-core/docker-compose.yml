@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: freight_ledger_pg
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ledger_admin
+      POSTGRES_PASSWORD: ledger_dev_password
+      POSTGRES_DB: freight_ledger_db
+    ports:
+      - "5439:5432"
+    volumes:
+      - pg_ledger_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ledger_admin -d freight_ledger_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  pg_ledger_data:

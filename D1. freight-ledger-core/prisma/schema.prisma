@@ -1,0 +1,117 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AccountStatus {
+  ACTIVE
+  ON_HOLD
+  SUSPENDED
+}
+
+enum VoucherStatus {
+  PENDING_AUDIT
+  APPROVED
+  DISPUTED
+  SETTLED
+  VOIDED
+}
+
+enum ChargeCategory {
+  LINEHAUL
+  FUEL_SURCHARGE
+  DEMURRAGE
+  DETENTION
+  PORT_CONGESTION
+  CHASSIS_SPLIT
+}
+
+enum BatchStatus {
+  PROCESSING
+  COMPLETED
+  PARTIAL_FAILURE
+  FAILED
+}
+
+model CarrierAccount {
+  id                String              @id @default(uuid()) @db.Uuid
+  scacCode          String              @unique @map("scac_code") @db.VarChar(12)
+  legalName         String              @map("legal_name") @db.VarChar(160)
+  status            AccountStatus       @default(ACTIVE)
+  creditLimitCents  Int                 @map("credit_limit_cents")
+  settledTotalCents Int                 @default(0) @map("settled_total_cents")
+  operatingRegion   String              @map("operating_region") @db.VarChar(32)
+  createdAt         DateTime            @default(now()) @map("created_at")
+  updatedAt         DateTime            @updatedAt @map("updated_at")
+  vouchers          WaybillVoucher[]
+  settlementBatches SettlementBatch[]
+
+  @@map("carrier_accounts")
+}
+
+model WaybillVoucher {
+  id                String            @id @default(uuid()) @db.Uuid
+  waybillNumber     String            @unique @map("waybill_number") @db.VarChar(48)
+  carrierAccountId  String            @map("carrier_account_id") @db.Uuid
+  vesselVoyage      String            @map("vessel_voyage") @db.VarChar(64)
+  originPortCode    String            @map("origin_port_code") @db.VarChar(10)
+  destPortCode      String            @map("dest_port_code") @db.VarChar(10)
+  status            VoucherStatus     @default(PENDING_AUDIT)
+  subtotalCents     Int               @map("subtotal_cents")
+  approvedCents     Int               @default(0) @map("approved_cents")
+  disputeHoldReason String?           @map("dispute_hold_reason") @db.VarChar(255)
+  reviewerNotes     String?           @map("reviewer_notes") @db.Text
+  expeditedRelease  Boolean           @default(false) @map("expedited_release")
+  berthArrivalAt    DateTime          @map("berth_arrival_at")
+  auditedAt         DateTime?         @map("audited_at")
+  settledAt         DateTime?         @map("settled_at")
+  settlementBatchId String?           @map("settlement_batch_id") @db.Uuid
+  createdAt         DateTime          @default(now()) @map("created_at")
+  updatedAt         DateTime          @updatedAt @map("updated_at")
+
+  carrierAccount    CarrierAccount    @relation(fields: [carrierAccountId], references: [id])
+  settlementBatch   SettlementBatch?  @relation(fields: [settlementBatchId], references: [id])
+  lineItems         ChargeLineItem[]
+
+  @@index([berthArrivalAt, id])
+  @@index([carrierAccountId, status])
+  @@map("waybill_vouchers")
+}
+
+model ChargeLineItem {
+  id               String         @id @default(uuid()) @db.Uuid
+  voucherId        String         @map("voucher_id") @db.Uuid
+  category         ChargeCategory
+  description      String         @db.VarChar(200)
+  quantity         Int
+  unitRateCents    Int            @map("unit_rate_cents")
+  totalAmountCents Int            @map("total_amount_cents")
+  disputed         Boolean        @default(false)
+  createdAt        DateTime       @default(now()) @map("created_at")
+
+  voucher          WaybillVoucher @relation(fields: [voucherId], references: [id], onDelete: Cascade)
+
+  @@index([voucherId])
+  @@map("charge_line_items")
+}
+
+model SettlementBatch {
+  id               String           @id @default(uuid()) @db.Uuid
+  batchReference   String           @unique @map("batch_reference") @db.VarChar(64)
+  carrierAccountId String           @map("carrier_account_id") @db.Uuid
+  status           BatchStatus      @default(PROCESSING)
+  totalPayoutCents Int              @default(0) @map("total_payout_cents")
+  voucherCount     Int              @default(0) @map("voucher_count")
+  initiatedBy      String           @map("initiated_by") @db.VarChar(80)
+  completedAt      DateTime?        @map("completed_at")
+  createdAt        DateTime         @default(now()) @map("created_at")
+
+  carrierAccount   CarrierAccount   @relation(fields: [carrierAccountId], references: [id])
+  vouchers         WaybillVoucher[]
+
+  @@map("settlement_batches")
+}

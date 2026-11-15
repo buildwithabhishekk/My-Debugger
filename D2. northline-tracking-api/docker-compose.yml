@@ -2,8 +2,8 @@ services:
   db:
     image: postgres:17-alpine
     environment:
-      POSTGRES_USER: northline
-      POSTGRES_PASSWORD: northline
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
       POSTGRES_DB: northline
     ports:
       - "5432:5432"
@@ -11,7 +11,7 @@ services:
       - pgdata:/var/lib/postgresql/data
       - ./docker/initdb:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U northline -d northline"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d northline"]
       interval: 3s
       timeout: 3s
       retries: 20
